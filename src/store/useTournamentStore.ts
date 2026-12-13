@@ -27,6 +27,7 @@ const DEFAULT_CONFIG = {
 export const useTournamentStore = create<TournamentState>()(
   persist(
     (set, get) => {
+      
       const syncToSupabase = async () => {
         const state = get();
         const dataToSync = {
@@ -42,7 +43,26 @@ export const useTournamentStore = create<TournamentState>()(
       supabase.channel('custom-all-channel')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament_sync' }, (payload: any) => {
           if (payload.new && payload.new.state) {
-            set((state) => ({ ...state, ...payload.new.state }));
+            const remoteState = payload.new.state;
+            
+            set((state) => {
+              const mergePoolMatches = (local: Match[], remote: Match[]) => {
+                if (!remote) return local;
+                return remote.map(r => {
+                  const l = local.find(x => x.id === r.id);
+                  if (l && l.done && !r.done) return l;
+                  return r;
+                });
+              };
+
+              return { 
+                ...state, 
+                ...remoteState,
+                poolMatches: mergePoolMatches(state.poolMatches, remoteState.poolMatches || []),
+                mainBracket: remoteState.mainBracket ? rebuildBracket(remoteState.mainBracket) : state.mainBracket,
+                consBracket: remoteState.consBracket ? rebuildBracket(remoteState.consBracket) : state.consBracket,
+              };
+            });
           }
         })
         .subscribe();
@@ -56,7 +76,6 @@ export const useTournamentStore = create<TournamentState>()(
           
         if (!error && data && data.state) {
           const loadedState = data.state;
-          // 👇 SÉCURITÉ ICI AUSSI 👇
           if (loadedState.config && !loadedState.config.participantLabel) {
             loadedState.config.participantLabel = 'Joueur';
           }
@@ -75,7 +94,6 @@ export const useTournamentStore = create<TournamentState>()(
         config: { ...DEFAULT_CONFIG },
         manualQualification: {},
         
-        // 👇 VALEURS PAR DÉFAUT DE L'EN-TÊTE 👇
         appTitle: "Tournoi du Bowling",
         appSubtitle: "Limoges Nord · Fléchettes",
         appLogo: null,
@@ -102,12 +120,16 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-        addTeam: (name: string) => {
-          set((state) => ({ teams: [...state.teams, { id: crypto.randomUUID(), name: name.trim() }] }));
+        addTeam: (name) => {
+          name = (name || "").trim();
+          if (!name) return;
+          if (get().teams.some(t => t.name.toLowerCase() === name.toLowerCase())) return;
+          
+          set((state) => ({ teams: [...state.teams, { id: crypto.randomUUID(), name }] }));
           syncToSupabase();
         },
 
-        removeTeam: (id: string) => {
+        removeTeam: (id) => {
           set((state) => ({
             teams: state.teams.filter(t => t.id !== id),
             pools: state.pools.map(p => ({ ...p, teamIds: p.teamIds.filter(tid => tid !== id) })),
@@ -116,7 +138,7 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-        moveTeam: (id: string, dir: number) => {
+        moveTeam: (id, dir) => {
           set((state) => {
             const idx = state.teams.findIndex(t => t.id === id);
             const newIdx = idx + dir;
@@ -128,7 +150,7 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-        setTeamNumber: (id: string, num: number) => {
+        setTeamNumber: (id, num) => {
           set((state) => {
             const fromIdx = state.teams.findIndex(t => t.id === id);
             const toIdx = Math.max(0, Math.min(state.teams.length - 1, num - 1));
@@ -156,7 +178,7 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-        movePlayerToPool: (playerId: string, targetPoolId: string | null) => {
+        movePlayerToPool: (playerId, targetPoolId) => {
           set((state) => {
             let sourcePoolId: string | null = null;
             const newPools = state.pools.map(p => {
@@ -200,7 +222,7 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-        removeTarget: (id: string) => {
+        removeTarget: (id) => {
           set((state) => ({
             targets: state.targets.filter(t => t.id !== id),
             config: { ...state.config, targetCount: state.targets.length - 1 }
@@ -208,12 +230,12 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-        updateTargetLabel: (id: string, label: string) => {
+        updateTargetLabel: (id, label) => {
           set((state) => ({ targets: state.targets.map(t => t.id === id ? { ...t, label } : t) }));
           syncToSupabase();
         },
 
-        assignTarget: (targetId: string, matchId: string | null) => {
+        assignTarget: (targetId, matchId) => {
           set((state) => ({
             targets: state.targets.map(t => {
               if (t.id === targetId) return { ...t, matchId };
@@ -224,60 +246,62 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
+        // 👇 LA FONCTION MANQUANTE EST ICI 👇
         autoAssignTargets: () => {
-        const state = get();
-        const freeTargets = state.targets.filter(t => !t.matchId);
-        if (freeTargets.length === 0) return;
+          const state = get();
+          const freeTargets = state.targets.filter(t => !t.matchId);
+          if (freeTargets.length === 0) return;
 
-        const pendingMatches = [
-          ...state.poolMatches.filter(m => !m.done).map(m => ({ id: m.id, a: m.a, b: m.b })),
-          ...(state.mainBracket?.rounds.flat().filter(m => !m.done && m.a && m.b).map(m => ({ id: m.id, a: m.a!, b: m.b! })) || []),
-          ...(state.consBracket?.rounds.flat().filter(m => !m.done && m.a && m.b).map(m => ({ id: m.id, a: m.a!, b: m.b! })) || []),
-        ];
+          const pendingMatches = [
+            ...state.poolMatches.filter(m => !m.done).map(m => ({ id: m.id, a: m.a, b: m.b })),
+            ...(state.mainBracket?.rounds.flat().filter(m => !m.done && m.a && m.b).map(m => ({ id: m.id, a: m.a!, b: m.b! })) || []),
+            ...(state.consBracket?.rounds.flat().filter(m => !m.done && m.a && m.b).map(m => ({ id: m.id, a: m.a!, b: m.b! })) || []),
+          ];
 
-        const busyPlayers = new Set<string>();
-        const busyMatchIds = new Set<string>();
+          const busyPlayers = new Set<string>();
+          const busyMatchIds = new Set<string>();
 
-        state.targets.forEach(t => {
-          if (t.matchId) {
-            busyMatchIds.add(t.matchId);
-            const match = pendingMatches.find(pm => pm.id === t.matchId);
-            if (match) {
+          state.targets.forEach(t => {
+            if (t.matchId) {
+              busyMatchIds.add(t.matchId);
+              const match = pendingMatches.find(pm => pm.id === t.matchId);
+              if (match) {
+                busyPlayers.add(match.a);
+                busyPlayers.add(match.b);
+              }
+            }
+          });
+
+          const availableMatches = pendingMatches.filter(pm => 
+            !busyPlayers.has(pm.a) && 
+            !busyPlayers.has(pm.b) && 
+            !busyMatchIds.has(pm.id)
+          );
+
+          const assignments: Record<string, string> = {};
+          let matchIndex = 0;
+
+          for (const target of freeTargets) {
+            if (matchIndex >= availableMatches.length) break;
+            const match = availableMatches[matchIndex];
+            if (!busyPlayers.has(match.a) && !busyPlayers.has(match.b)) {
+              assignments[target.id] = match.id;
               busyPlayers.add(match.a);
               busyPlayers.add(match.b);
+              matchIndex++;
             }
           }
-        });
 
-        const availableMatches = pendingMatches.filter(pm => 
-          !busyPlayers.has(pm.a) && 
-          !busyPlayers.has(pm.b) && 
-          !busyMatchIds.has(pm.id)
-        );
-
-        const assignments: Record<string, string> = {};
-        let matchIndex = 0;
-
-        for (const target of freeTargets) {
-          if (matchIndex >= availableMatches.length) break;
-          const match = availableMatches[matchIndex];
-          if (!busyPlayers.has(match.a) && !busyPlayers.has(match.b)) {
-            assignments[target.id] = match.id;
-            busyPlayers.add(match.a);
-            busyPlayers.add(match.b);
-            matchIndex++;
+          if (Object.keys(assignments).length > 0) {
+            set((state) => ({
+              targets: state.targets.map(t => 
+                assignments[t.id] ? { ...t, matchId: assignments[t.id] } : t
+              )
+            }));
+            syncToSupabase();
           }
-        }
-
-        if (Object.keys(assignments).length > 0) {
-          set((state) => ({
-            targets: state.targets.map(t => 
-              assignments[t.id] ? { ...t, matchId: assignments[t.id] } : t
-            )
-          }));
-          syncToSupabase();
-        }
-      },
+        },
+        // 👆 FIN DE LA FONCTION MANQUANTE 👆
 
         generatePools: () => {
           const { teams, config, targets } = get();
@@ -359,11 +383,10 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-                commitScore: (matchId, sa, sb) => {
+        commitScore: (matchId, sa, sb) => {
           if (sa === sb) return;
           
           set((state) => {
-            // 1. Mettre à jour le match avec le nouveau score
             const newPoolMatches = state.poolMatches.map(m => 
               m.id === matchId ? { ...m, sa, sb, done: true } : m
             );
@@ -382,93 +405,98 @@ export const useTournamentStore = create<TournamentState>()(
               newConsBracket = updateBracket(state.consBracket);
             }
 
-            // 2. Libérer la cible qui accueillait ce match
-            let newTargets = state.targets.map(t => t.matchId === matchId ? { ...t, matchId: null } : t);
+            const currentTarget = state.targets.find(t => t.matchId === matchId);
+            let newTargets = [...state.targets];
 
-            // 3. LANCER L'AFFECTATION AUTOMATIQUE GLOBALE
-            const freeTargets = newTargets.filter(t => !t.matchId);
-            if (freeTargets.length > 0) {
-              
-              // Récupérer tous les matchs en attente
-              const allPending: any[] = [
-                ...newPoolMatches.filter(m => !m.done).map(m => ({ ...m, isPool: true })),
-                ...(newMainBracket?.rounds.flat().filter(m => !m.done && m.a && m.b).map(m => ({ ...m, isPool: false })) || []),
-                ...(newConsBracket?.rounds.flat().filter(m => !m.done && m.a && m.b).map(m => ({ ...m, isPool: false })) || []),
-                ...(newMainBracket?.thirdPlaceMatch && !newMainBracket.thirdPlaceMatch.done && newMainBracket.thirdPlaceMatch.a ? [{ ...newMainBracket.thirdPlaceMatch, isPool: false }] : [])
-              ];
+            if (currentTarget) {
+              if (isPoolMatch) {
+                const finishedMatch = newPoolMatches.find(m => m.id === matchId);
+                if (finishedMatch && finishedMatch.poolId) {
+                  const busyPlayers = new Set<string>();
+                  newTargets.forEach(t => {
+                    if (t.id !== currentTarget.id && t.matchId) {
+                      const m = newPoolMatches.find(pm => pm.id === t.matchId);
+                      if (m && !m.done) {
+                        busyPlayers.add(m.a);
+                        busyPlayers.add(m.b);
+                      }
+                    }
+                  });
 
-              // Identifier les joueurs actuellement occupés
-              const busyPlayers = new Set<string>();
-              newTargets.forEach(t => {
-                if (t.matchId) {
-                  const m = allPending.find(pm => pm.id === t.matchId);
-                  if (m) {
-                    if (m.a) busyPlayers.add(m.a);
-                    if (m.b) busyPlayers.add(m.b);
+                  const pendingPoolMatches = newPoolMatches.filter(m => 
+                    m.poolId === finishedMatch.poolId && 
+                    !m.done && 
+                    !busyPlayers.has(m.a) && 
+                    !busyPlayers.has(m.b)
+                  );
+
+                  const freshMatch = pendingPoolMatches.find(m => 
+                    m.a !== finishedMatch.a && m.a !== finishedMatch.b && 
+                    m.b !== finishedMatch.a && m.b !== finishedMatch.b
+                  );
+
+                  const nextMatch = freshMatch || pendingPoolMatches[0];
+
+                  if (nextMatch) {
+                    newTargets = newTargets.map(t => 
+                      t.id === currentTarget.id ? { ...t, matchId: nextMatch.id } : t
+                    );
+                  } else {
+                    newTargets = newTargets.map(t => 
+                      t.id === currentTarget.id ? { ...t, matchId: null } : t
+                    );
                   }
                 }
-              });
+              } else {
+                const busyPlayers = new Set<string>();
+                newTargets.forEach(t => {
+                  if (t.id !== currentTarget.id && t.matchId) {
+                    let m: any = newPoolMatches.find(pm => pm.id === t.matchId);
+                    if (!m) m = newMainBracket?.rounds.flat().find(bm => bm.id === t.matchId);
+                    if (!m) m = newConsBracket?.rounds.flat().find(bm => bm.id === t.matchId);
+                    
+                    if (m && !m.done) {
+                      if (m.a) busyPlayers.add(m.a);
+                      if (m.b) busyPlayers.add(m.b);
+                    }
+                  }
+                });
 
-              // Calculer l'avancement des poules pour l'équité
-              const poolStats = state.pools.map(pool => {
-                const doneCount = newPoolMatches.filter(m => m.poolId === pool.id && m.done).length;
-                const activeCount = newTargets.filter(t => {
-                  if (!t.matchId) return false;
-                  const m = newPoolMatches.find(pm => pm.id === t.matchId);
-                  return m && m.poolId === pool.id && !m.done;
-                }).length;
+                const pendingFinalMatches: {id: string, a: string, b: string}[] = [];
                 
-                return {
-                  pool,
-                  progress: doneCount + activeCount,
-                  hasPending: newPoolMatches.some(m => m.poolId === pool.id && !m.done)
-                };
-              });
-              const activePools = poolStats.filter(ps => ps.hasPending);
-              activePools.sort((a, b) => a.progress - b.progress);
-
-              const toAssign: { targetId: string, matchId: string }[] = [];
-              const availableMatches = allPending.filter(m => !newTargets.some(t => t.matchId === m.id));
-
-              // Remplir chaque cible libre
-              for (const target of freeTargets) {
-                let matchToAssign = null;
-
-                // Chercher d'abord un match de poule en retard
-                for (const { pool } of activePools) {
-                  const match = availableMatches.find(m => 
-                    m.isPool && m.poolId === pool.id &&
-                    (!m.a || !busyPlayers.has(m.a)) && 
-                    (!m.b || !busyPlayers.has(m.b)) &&
-                    !toAssign.some(ta => ta.matchId === m.id)
-                  );
-                  if (match) {
-                    matchToAssign = match;
-                    break;
+                if (newMainBracket) {
+                  newMainBracket.rounds.flat().forEach(m => {
+                    if (!m.done && m.a && m.b) pendingFinalMatches.push({id: m.id, a: m.a, b: m.b});
+                  });
+                  if (newMainBracket.thirdPlaceMatch && !newMainBracket.thirdPlaceMatch.done && newMainBracket.thirdPlaceMatch.a && newMainBracket.thirdPlaceMatch.b) {
+                    pendingFinalMatches.push({id: newMainBracket.thirdPlaceMatch.id, a: newMainBracket.thirdPlaceMatch.a, b: newMainBracket.thirdPlaceMatch.b});
                   }
                 }
-
-                // Sinon, prendre n'importe quel match disponible (Finales, etc.)
-                if (!matchToAssign) {
-                  matchToAssign = availableMatches.find(m => 
-                    (!m.a || !busyPlayers.has(m.a)) && 
-                    (!m.b || !busyPlayers.has(m.b)) &&
-                    !toAssign.some(ta => ta.matchId === m.id)
-                  );
+                
+                if (newConsBracket) {
+                  newConsBracket.rounds.flat().forEach(m => {
+                    if (!m.done && m.a && m.b) pendingFinalMatches.push({id: m.id, a: m.a, b: m.b});
+                  });
                 }
 
-                if (matchToAssign) {
-                  toAssign.push({ targetId: target.id, matchId: matchToAssign.id });
-                  if (matchToAssign.a) busyPlayers.add(matchToAssign.a);
-                  if (matchToAssign.b) busyPlayers.add(matchToAssign.b);
+                const nextMatch = pendingFinalMatches.find(m => 
+                  m.id !== matchId && 
+                  !busyPlayers.has(m.a) && 
+                  !busyPlayers.has(m.b)
+                );
+
+                if (nextMatch) {
+                  newTargets = newTargets.map(t => 
+                    t.id === currentTarget.id ? { ...t, matchId: nextMatch.id } : t
+                  );
+                } else {
+                  newTargets = newTargets.map(t => 
+                    t.id === currentTarget.id ? { ...t, matchId: null } : t
+                  );
                 }
               }
-
-              // Appliquer les affectations
-              toAssign.forEach(({ targetId, matchId }) => {
-                const idx = newTargets.findIndex(t => t.id === targetId);
-                if (idx !== -1) newTargets[idx] = { ...newTargets[idx], matchId };
-              });
+            } else {
+              newTargets = newTargets.map(t => t.matchId === matchId ? { ...t, matchId: null } : t);
             }
 
             return { 
@@ -478,7 +506,31 @@ export const useTournamentStore = create<TournamentState>()(
               targets: newTargets 
             };
           });
-          syncToSupabase();
+
+          const state = get();
+          const isPool = state.poolMatches.some(m => m.id === matchId);
+          
+          if (isPool) {
+            supabase.rpc('update_pool_score', { p_match_id: matchId, p_sa: sa, p_sb: sb }).then(({error}) => {
+              if(error) {
+                console.error("Erreur sync poule:", error);
+                syncToSupabase();
+              }
+            });
+          } else {
+            const isMain = state.mainBracket?.rounds.flat().some(m => m.id === matchId) || state.mainBracket?.thirdPlaceMatch?.id === matchId;
+            supabase.rpc('update_bracket_score', { 
+              p_bracket_name: isMain ? 'main' : 'cons', 
+              p_match_id: matchId, 
+              p_sa: sa, 
+              p_sb: sb 
+            }).then(({error}) => {
+              if(error) {
+                console.error("Erreur sync finale:", error);
+                syncToSupabase();
+              }
+            });
+          }
         },
 
         clearMatch: (matchId) => {
@@ -570,7 +622,7 @@ export const useTournamentStore = create<TournamentState>()(
             config: { ...config, targetCount: 6 },
             mainBracket: null,
             consBracket: null,
-            manualQualification: {}, // 👈 CORRIGÉ ICI
+            manualQualification: {},
             targets: newTargets
           });
 
@@ -594,11 +646,10 @@ export const useTournamentStore = create<TournamentState>()(
         }
       };
     },
-        { 
+    { 
       name: 'tournoi-bowling-storage',
-      version: 1, // 👈 On passe en version 1
+      version: 1,
       migrate: (persistedState: any, version: number) => {
-        // Si on vient d'une ancienne version sans le participantLabel
         if (version === 0) {
           if (persistedState.config && !persistedState.config.participantLabel) {
             persistedState.config.participantLabel = 'Joueur';
