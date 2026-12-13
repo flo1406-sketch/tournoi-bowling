@@ -86,6 +86,7 @@ export interface TournamentState {
     legsToWinMain: number;
     legsToWinCons: number;
     targetCount: number;
+    participantLabel: string;
   };
   manualQualification: Record<string, 'main' | 'cons'>;
   
@@ -102,7 +103,7 @@ export interface TournamentState {
   movePlayerToPool: (playerId: string, targetPoolId: string | null) => void;
 
   // ----- Actions Configuration -----
-  setConfig: (key: string, value: number) => void;
+  setConfig: (key: string, value: number | string) => void; // 👈 Ajoute | string
   setManualQualification: (teamId: string, target: 'main' | 'cons' | null) => void;
   
   // 👇 NOUVELLES ACTIONS 👇

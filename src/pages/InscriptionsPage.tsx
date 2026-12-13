@@ -3,11 +3,11 @@ import { useTournamentStore } from '../store/useTournamentStore';
 import { Button } from '../components/Button';
 
 export const InscriptionsPage = () => {
-  const { teams, addTeam, removeTeam, moveTeam, setTeamNumber } = useTournamentStore();
+  const { teams, addTeam, removeTeam, moveTeam, setTeamNumber, config } = useTournamentStore();
   const [newPlayer, setNewPlayer] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault(); // 👈 Empêche le rechargement de la page
+    e.preventDefault();
     if (newPlayer.trim()) {
       addTeam(newPlayer.trim());
       setNewPlayer('');
@@ -18,9 +18,9 @@ export const InscriptionsPage = () => {
     <div className="space-y-6">
       <div className="panel">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold">Joueurs inscrits</h2>
+          <h2 className="text-xl font-bold">{config.participantLabel}s inscrits</h2>
           <span className="text-sm px-3 py-1 rounded-full bg-bowling-neon/10 text-bowling-neon border border-bowling-neon/20">
-            {teams.length} joueur{teams.length > 1 ? 's' : ''}
+            {teams.length} {config.participantLabel}{teams.length > 1 ? 's' : ''}
           </span>
         </div>
 
@@ -29,7 +29,7 @@ export const InscriptionsPage = () => {
             type="text"
             value={newPlayer}
             onChange={(e) => setNewPlayer(e.target.value)}
-            placeholder="Nom du joueur..."
+            placeholder={`Nom du ${config.participantLabel.toLowerCase()}...`}
             className="input-field flex-1"
             maxLength={40}
           />
@@ -37,7 +37,7 @@ export const InscriptionsPage = () => {
         </form>
 
         {teams.length === 0 ? (
-          <p className="text-slate-400 text-center py-4">Aucun joueur inscrit pour le moment.</p>
+          <p className="text-slate-400 text-center py-4">Aucun {config.participantLabel.toLowerCase()} inscrit pour le moment.</p>
         ) : (
           <ul className="space-y-2">
             {teams.map((team, index) => (

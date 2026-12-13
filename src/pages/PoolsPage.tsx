@@ -18,7 +18,7 @@ export const PoolsPage = () => {
 
   const handleGenerateFinals = () => {
     if (split.qualifies.length < 2) {
-      alert("Il faut au moins 2 joueurs qualifiés pour le tableau principal.");
+      alert(`Il faut au moins 2 ${config.participantLabel.toLowerCase()}s qualifiés pour le tableau principal.`);
       return;
     }
 
@@ -56,42 +56,29 @@ export const PoolsPage = () => {
         <div className="flex items-center gap-3">
           <h2 className="text-2xl font-bold">Phase de poules</h2>
           <div className="flex bg-black/30 rounded-lg p-1 border border-bowling-line">
-            <button
-              onClick={() => setViewMode('classic')}
-              className={`px-3 py-1 text-sm font-bold rounded-md transition-all ${viewMode === 'classic' ? 'bg-bowling-neon text-black' : 'text-slate-400 hover:text-white'}`}
-            >
+            <button onClick={() => setViewMode('classic')} className={`px-3 py-1 text-sm font-bold rounded-md transition-all ${viewMode === 'classic' ? 'bg-bowling-neon text-black' : 'text-slate-400 hover:text-white'}`}>
               📋 Classique
             </button>
-            <button
-              onClick={() => setViewMode('control')}
-              className={`px-3 py-1 text-sm font-bold rounded-md transition-all ${viewMode === 'control' ? 'bg-bowling-neon text-black' : 'text-slate-400 hover:text-white'}`}
-            >
+            <button onClick={() => setViewMode('control')} className={`px-3 py-1 text-sm font-bold rounded-md transition-all ${viewMode === 'control' ? 'bg-bowling-neon text-black' : 'text-slate-400 hover:text-white'}`}>
               🎯 Contrôle Cibles
             </button>
           </div>
         </div>
 
         <div className="flex gap-2 flex-wrap">
-          <Button variant="ghost" onClick={() => setShowQR(true)}>
-            📱 QR Codes
-          </Button>
+          <Button variant="ghost" onClick={() => setShowQR(true)}>📱 QR Codes</Button>
           {viewMode === 'classic' && (
-            <Button 
-              variant={isEditMode ? 'danger' : 'ghost'} 
-              onClick={() => setIsEditMode(!isEditMode)}
-            >
+            <Button variant={isEditMode ? 'danger' : 'ghost'} onClick={() => setIsEditMode(!isEditMode)}>
               {isEditMode ? '✕ Terminer l\'édition' : '✏️ Modifier les poules'}
             </Button>
           )}
-          <Button variant="primary" onClick={handleGenerateFinals}>
-            Générer la phase finale →
-          </Button>
+          <Button variant="primary" onClick={handleGenerateFinals}>Générer la phase finale →</Button>
         </div>
       </div>
 
       {isEditMode && viewMode === 'classic' && (
         <div className="p-3 bg-bowling-neon/10 border border-bowling-neon/30 rounded-lg text-sm text-bowling-neon">
-          ⚠️ <b>Mode édition :</b> Utilise les menus déroulants pour changer un joueur de poule. 
+          ⚠️ <b>Mode édition :</b> Utilise les menus déroulants pour changer un {config.participantLabel.toLowerCase()} de poule. 
           Attention, cela <b>réinitialisera les scores</b> des matchs des poules concernées.
         </div>
       )}
@@ -122,7 +109,7 @@ export const PoolsPage = () => {
                 <h4 className="text-sm font-bold text-pink-400 mb-2">🥈 Consolante ({split.consolante.length})</h4>
                 <ul className="space-y-1 text-sm">
                   {split.consolante.length === 0 ? (
-                    <li className="text-slate-500 italic">Aucun joueur pour l'instant</li>
+                    <li className="text-slate-500 italic">Aucun {config.participantLabel.toLowerCase()} pour l'instant</li>
                   ) : (
                     split.consolante.map(id => (
                       <li key={id} className="flex items-center gap-2">
@@ -151,7 +138,7 @@ export const PoolsPage = () => {
                       </span>
                     </h3>
                     <span className="text-xs px-2 py-1 rounded bg-bowling-neon/10 text-bowling-neon">
-                      {pool.teamIds.length} joueurs
+                      {pool.teamIds.length} {config.participantLabel.toLowerCase()}{pool.teamIds.length > 1 ? 's' : ''}
                     </span>
                   </div>
 
@@ -162,11 +149,7 @@ export const PoolsPage = () => {
                         return (
                           <div key={playerId} className="flex items-center gap-2 bg-black/20 p-2 rounded border border-bowling-line">
                             <span className="flex-1 font-semibold text-sm">{player?.name}</span>
-                            <select
-                              value={pool.id}
-                              onChange={(e) => movePlayerToPool(playerId, e.target.value || null)}
-                              className="input-field text-xs py-1"
-                            >
+                            <select value={pool.id} onChange={(e) => movePlayerToPool(playerId, e.target.value || null)} className="input-field text-xs py-1">
                               {pools.map(p => (
                                 <option key={p.id} value={p.id}>{p.name}</option>
                               ))}
@@ -182,7 +165,7 @@ export const PoolsPage = () => {
                         <thead>
                           <tr className="text-xs text-slate-400 uppercase border-b border-bowling-line">
                             <th className="text-left py-2">#</th>
-                            <th className="text-left py-2">Joueur</th>
+                            <th className="text-left py-2">{config.participantLabel}</th>
                             <th className="text-center py-2">J</th>
                             <th className="text-center py-2">V</th>
                             <th className="text-center py-2">D</th>
@@ -212,12 +195,7 @@ export const PoolsPage = () => {
                         {matches.map(m => (
                           <div key={m.id} className={`flex items-center justify-between gap-2 p-2 rounded border ${m.done ? 'bg-green-900/10 border-green-500/20' : 'border-bowling-line'}`}>
                             <span className="flex-1 text-sm truncate">{teams.find(t => t.id === m.a)?.name}</span>
-                            <ScoreInput 
-                              matchId={m.id} 
-                              initialSa={m.sa} 
-                              initialSb={m.sb} 
-                              done={m.done} 
-                            />
+                            <ScoreInput matchId={m.id} initialSa={m.sa} initialSb={m.sb} done={m.done} />
                             <span className="flex-1 text-sm truncate text-right">{teams.find(t => t.id === m.b)?.name}</span>
                           </div>
                         ))}
@@ -241,11 +219,7 @@ export const PoolsPage = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {pools.map(pool => (
                 <div key={pool.id} className="bg-white p-4 rounded-xl flex flex-col items-center justify-center">
-                  <QRCodeSVG 
-                    value={`${window.location.origin}/score/${pool.id}`} 
-                    size={160}
-                    level="H"
-                  />
+                  <QRCodeSVG value={`${window.location.origin}/score/${pool.id}`} size={160} level="H" />
                   <div className="text-black font-black text-lg mt-4">{pool.name}</div>
                 </div>
               ))}

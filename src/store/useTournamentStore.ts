@@ -20,7 +20,8 @@ const DEFAULT_CONFIG = {
   legsToWinPool: 3,
   legsToWinMain: 5,
   legsToWinCons: 3,
-  targetCount: 6
+  targetCount: 6,
+  participantLabel: "Joueur"
 };
 
 export const useTournamentStore = create<TournamentState>()(
@@ -135,7 +136,7 @@ export const useTournamentStore = create<TournamentState>()(
           syncToSupabase();
         },
 
-        setConfig: (key: string, value: number) => {
+        setConfig: (key: string, value: number | string) => {
           set((state) => ({ config: { ...state.config, [key]: value } }));
           syncToSupabase();
         },

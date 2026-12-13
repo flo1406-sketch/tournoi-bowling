@@ -52,22 +52,38 @@ export const SettingsPage = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         <div className="space-y-6">
-          <div className="panel">
+            <div className="panel">
             <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
               <span>⚙️</span> Format des Poules
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              
+              {/* 👇 LE MENU DÉROULANT EST LÀ 👇 */}
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Nom des participants</label>
+                <select value={config.participantLabel} onChange={(e) => setConfig('participantLabel', e.target.value)} className="input-field w-full text-lg">
+                  <option value="Joueur">Joueur</option>
+                  <option value="Équipe">Équipe</option>
+                  <option value="Duo">Duo</option>
+                  <option value="Binôme">Binôme</option>
+                </select>
+              </div>
+
+              {/* 👇 LES LABELS SONT MAINTENANT DYNAMIQUES 👇 */}
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Joueurs par poule (visé)</label>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                  {config.participantLabel}s par poule (visé)
+                </label>
                 <select value={config.poolSize} onChange={(e) => setConfig('poolSize', parseInt(e.target.value))} className="input-field w-full text-lg">
-                  {[3, 4, 5, 6].map(v => <option key={v} value={v}>{v} joueurs</option>)}
+                  {[3, 4, 5, 6].map(v => <option key={v} value={v}>{v} {config.participantLabel.toLowerCase()}s</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Qualifiés par poule</label>
+                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                  Qualifiés par poule
+                </label>
                 <select value={config.qualifyCount} onChange={(e) => setConfig('qualifyCount', parseInt(e.target.value))} className="input-field w-full text-lg">
-                  {/* 👇 LE 4 EST BIEN LÀ 👇 */}
-                  {[1, 2, 3, 4].map(v => <option key={v} value={v}>{v} joueur(s)</option>)}
+                  {[1, 2, 3, 4].map(v => <option key={v} value={v}>{v} {config.participantLabel.toLowerCase()}(s)</option>)}
                 </select>
               </div>
               <div className="md:col-span-2">
