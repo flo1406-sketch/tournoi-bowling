@@ -16,7 +16,7 @@ export const AuthGate = ({ children }: { children: React.ReactNode }) => {
     e.preventDefault();
     
     // 👇 C'EST ICI QUE TU METS TON MOT DE PASSE 👇
-    const correctPassword = 'Bergamote2026!'; 
+    const correctPassword = 'Jacobins2027!'; 
 
     if (password === correctPassword) {
       sessionStorage.setItem('app_auth', 'true');

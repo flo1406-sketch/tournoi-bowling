@@ -64,8 +64,7 @@ export const SettingsPage = () => {
                 <select value={config.participantLabel} onChange={(e) => setConfig('participantLabel', e.target.value)} className="input-field w-full text-lg">
                   <option value="Joueur">Joueur</option>
                   <option value="Équipe">Équipe</option>
-                  <option value="Duo">Duo</option>
-                  <option value="Binôme">Binôme</option>
+                  <option value="Binôme">Doublette</option>
                 </select>
               </div>
 
