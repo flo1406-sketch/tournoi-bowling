@@ -33,7 +33,10 @@ const FinalMatchCard = ({ match, teams, onRelease }: { match: any, teams: any[],
         </div>
         
         <div className="flex items-center justify-between gap-2 bg-black/20 p-1.5 rounded mb-2">
-          <span className="truncate flex-1 font-bold text-sm text-white pl-1">
+          <span 
+            title={teams.find(t => t.id === match.a)?.name} // 👈 AJOUT ICI
+            className="truncate flex-1 font-bold text-sm text-white pl-1"
+          >
             {teams.find(t => t.id === match.a)?.name}
           </span>
           <input
@@ -46,7 +49,10 @@ const FinalMatchCard = ({ match, teams, onRelease }: { match: any, teams: any[],
         </div>
 
         <div className="flex items-center justify-between gap-2 bg-black/20 p-1.5 rounded mb-3">
-          <span className="truncate flex-1 font-bold text-sm text-white pl-1">
+          <span 
+            title={teams.find(t => t.id === match.b)?.name} // 👈 AJOUT ICI
+            className="truncate flex-1 font-bold text-sm text-white pl-1"
+          >
             {teams.find(t => t.id === match.b)?.name}
           </span>
           <input

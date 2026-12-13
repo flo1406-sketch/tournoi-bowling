@@ -27,7 +27,10 @@ const PoolMatchCard = ({ match, teams, onRelease }: { match: any, teams: any[], 
         </div>
         
         <div className="flex items-center justify-between gap-2 bg-black/20 p-1.5 rounded mb-2">
-          <span className="truncate flex-1 font-bold text-sm text-white pl-1">
+          <span 
+            title={teams.find(t => t.id === match.a)?.name} // 👈 AJOUT ICI
+            className="truncate flex-1 font-bold text-sm text-white pl-1"
+          >
             {teams.find(t => t.id === match.a)?.name}
           </span>
           <input
@@ -40,7 +43,10 @@ const PoolMatchCard = ({ match, teams, onRelease }: { match: any, teams: any[], 
         </div>
 
         <div className="flex items-center justify-between gap-2 bg-black/20 p-1.5 rounded mb-3">
-          <span className="truncate flex-1 font-bold text-sm text-white pl-1">
+          <span 
+            title={teams.find(t => t.id === match.b)?.name} // 👈 AJOUT ICI
+            className="truncate flex-1 font-bold text-sm text-white pl-1"
+          >
             {teams.find(t => t.id === match.b)?.name}
           </span>
           <input
@@ -189,10 +195,7 @@ export const PoolControlRoom = () => {
   };
 
   return (
-    // 👇 Remplacement de h-[calc(...)] par h-full pour s'adapter au parent
     <div className="flex flex-col gap-4 h-full w-full overflow-hidden">
-      
-      {/* Zone des cibles qui prend tout l'espace disponible (flex-1) */}
       <div className="flex-1 flex gap-2 overflow-hidden">
         {targets.map((target) => {
           const defaultPool = pools.find(p => p.id === target.defaultPoolId);
@@ -271,7 +274,6 @@ export const PoolControlRoom = () => {
         })}
       </div>
 
-      {/* Zone de la file d'attente qui garde sa taille (shrink-0) */}
       <div className="h-40 bg-bowling-panel border border-bowling-line rounded-xl p-3 flex flex-col shrink-0">
         <div className="flex justify-between items-center mb-2">
           <h3 className="text-sm font-bold text-white uppercase tracking-wider text-bowling-neon">
