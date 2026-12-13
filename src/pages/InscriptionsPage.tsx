@@ -31,7 +31,7 @@ export const InscriptionsPage = () => {
             onChange={(e) => setNewPlayer(e.target.value)}
             placeholder={`Nom du ${config.participantLabel.toLowerCase()}...`}
             className="input-field flex-1"
-            maxLength={40}
+            maxLength={60}
           />
           <Button type="submit" variant="primary">+ Inscrire</Button>
         </form>
