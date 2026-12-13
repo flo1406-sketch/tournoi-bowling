@@ -55,7 +55,12 @@ export const useTournamentStore = create<TournamentState>()(
           .maybeSingle();
           
         if (!error && data && data.state) {
-          set((state) => ({ ...state, ...data.state }));
+          const loadedState = data.state;
+          // 👇 SÉCURITÉ ICI AUSSI 👇
+          if (loadedState.config && !loadedState.config.participantLabel) {
+            loadedState.config.participantLabel = 'Joueur';
+          }
+          set((state) => ({ ...state, ...loadedState }));
         }
       };
       fetchInitialState();
@@ -589,6 +594,18 @@ export const useTournamentStore = create<TournamentState>()(
         }
       };
     },
-    { name: 'tournoi-bowling-storage' }
+        { 
+      name: 'tournoi-bowling-storage',
+      version: 1, // 👈 On passe en version 1
+      migrate: (persistedState: any, version: number) => {
+        // Si on vient d'une ancienne version sans le participantLabel
+        if (version === 0) {
+          if (persistedState.config && !persistedState.config.participantLabel) {
+            persistedState.config.participantLabel = 'Joueur';
+          }
+        }
+        return persistedState;
+      }
+    }
   )
 );
